@@ -154,6 +154,20 @@ This component has no public props.
   </p>
 </div>
 
+### Reactive rendering
+
+After your browser app renders or replaces theme toggles, call:
+
+```ts
+window.tsSsgTheme?.refresh()
+```
+
+Pass a container or a toggle element to refresh only that element and its
+descendants: `window.tsSsgTheme?.refresh(appRoot)`. Refresh binds new controls
+and synchronizes `aria-pressed` with the active theme. It is safe to call after
+every render; existing controls keep a single click handler. The
+`TsSsgThemeApi` type is exported from `@purestack/ts-page-scripts`.
+
 ## Related components
 
 - [TopBar](/components/site/top-bar/)

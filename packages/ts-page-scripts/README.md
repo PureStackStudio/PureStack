@@ -33,6 +33,18 @@ startup script and the CSS rule that hides the body until `data-theme-ready`
 is set. Generated theme stylesheets remain available; the custom template is
 responsible for selecting the theme. The setting defaults to `true`.
 
+Reactive browser apps can call `window.tsSsgTheme?.refresh()` after rendering
+theme toggles. Pass an element to refresh only that element and its descendants:
+
+```ts
+window.tsSsgTheme?.refresh(appRoot)
+```
+
+Refresh binds new `[data-theme-toggle]` controls and synchronizes `aria-pressed`
+with the current theme. Repeated calls do not add duplicate click handlers or
+change the saved preference. The API also exposes `get()`, `list()`, and
+`set(theme)`, and its `TsSsgThemeApi` type is exported from this package.
+
 To omit the page runtimes, set `defaultPlugins: false` in `purestack.config.ts`
 or build options and list the other plugins you need.
 

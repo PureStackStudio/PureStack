@@ -1,3 +1,11 @@
+export interface TsSsgThemeApi {
+  get(): string
+  list(): string[]
+  set(theme: string): void
+  /** Binds toggles and syncs their pressed state, including `root` itself. */
+  refresh(root?: Element | null): void
+}
+
 export interface TsSsgTabsApi {
   refresh(target?: string): void
 }
@@ -29,6 +37,7 @@ export interface TsSsgPageTocApi {
 
 declare global {
   interface Window {
+    tsSsgTheme?: TsSsgThemeApi
     tsSsgTabs?: TsSsgTabsApi
     tsSsgModal?: TsSsgModalApi
     tsSsgMenus?: TsSsgMenusApi

@@ -19,5 +19,6 @@ export type {
   TsSsgNavMenuApi,
   TsSsgPageTocApi,
   TsSsgTabsApi,
+  TsSsgThemeApi,
 } from './runtimeGlobals'
 export { appendRuntimeScripts } from './runtimeScripts'

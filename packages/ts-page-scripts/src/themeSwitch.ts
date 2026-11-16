@@ -1,14 +1,4 @@
-type ThemeApi = {
-  get: () => string
-  list: () => string[]
-  set: (theme: string) => void
-}
-
-declare global {
-  interface Window {
-    tsSsgTheme: ThemeApi
-  }
-}
+import type { TsSsgThemeApi } from './runtimeGlobals'
 
 declare const themeSwitchThemes: string[] | undefined
 
@@ -20,6 +10,7 @@ if (themes.length > 0) {
   const storageKey = 'ts-ssg-theme'
   const toggleSelector = '[data-theme-toggle]'
   const root = document.documentElement
+  const boundToggles = new WeakSet<Element>()
   let themeReady = false
 
   function isValid(theme: string) {
@@ -86,8 +77,14 @@ if (themes.length > 0) {
       link.addEventListener('error', finishLink, { once: true })
     }
   }
-  function syncToggles(theme: string) {
-    const toggles = document.querySelectorAll(toggleSelector)
+  function getToggles(scope?: Element | null) {
+    const toggles = Array.from(
+      (scope ?? document).querySelectorAll(toggleSelector),
+    )
+    if (scope?.matches(toggleSelector)) toggles.unshift(scope)
+    return toggles
+  }
+  function syncToggles(theme: string, toggles = getToggles()) {
     for (let i = 0; i < toggles.length; i += 1) {
       toggles[i].setAttribute(
         'aria-pressed',
@@ -105,31 +102,22 @@ if (themes.length > 0) {
   root.setAttribute('data-theme', current)
   waitForThemeStyles()
 
-  function bindToggles() {
-    const toggles = document.querySelectorAll(toggleSelector)
+  function refreshToggles(scope?: Element | null) {
+    const toggles = getToggles(scope)
     for (let i = 0; i < toggles.length; i += 1) {
       const el = toggles[i]
-      if (el.getAttribute('data-ts-ssg-theme-bound') === 'true') continue
-      el.setAttribute('data-ts-ssg-theme-bound', 'true')
+      if (boundToggles.has(el)) continue
+      boundToggles.add(el)
       el.addEventListener('click', () => {
         const idx = themes.indexOf(current)
         const next = themes[(idx + 1) % themes.length]
-        globalThis.window.tsSsgTheme.set(next)
+        themeApi.set(next)
       })
     }
-  }
-  function initToggles() {
-    bindToggles()
-    applyTheme(current)
+    syncToggles(current, toggles)
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initToggles)
-  } else {
-    initToggles()
-  }
-
-  globalThis.window.tsSsgTheme = {
+  const themeApi: TsSsgThemeApi = {
     get() {
       return current
     },
@@ -142,7 +130,15 @@ if (themes.length > 0) {
       setStored(current)
       applyTheme(current)
     },
+    refresh: refreshToggles,
+  }
+  globalThis.window.tsSsgTheme = themeApi
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => refreshToggles(), {
+      once: true,
+    })
+  } else {
+    refreshToggles()
   }
 }
-
-export {}
