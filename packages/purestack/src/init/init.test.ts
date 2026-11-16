@@ -5,6 +5,7 @@ import {
   mkdtemp,
   readdir,
   readFile,
+  rename,
   rm,
   writeFile,
 } from 'node:fs/promises'
@@ -255,6 +256,59 @@ describe('project generation', () => {
     expect(
       JSON.parse(await readFile(packageFile, 'utf8')).dependencies,
     ).toEqual(project.dependencies)
+  })
+
+  it('materializes suffixed files before project validation and preserves nested binary contents', async () => {
+    const unpacked = await fixture()
+    const source = path.join(unpacked, 'template')
+    await rename(
+      path.join(source, 'package.json'),
+      path.join(source, 'package.json.template'),
+    )
+    const bytes = Buffer.from([0, 255, 128, 10, 13])
+    await writeFile(path.join(source, 'content/image.bin.template'), bytes)
+    const destination = path.join(temporary, 'project')
+    const prepared = await prepareProject(unpacked, destination, cliVersion)
+    await writeProject(prepared.source, prepared.files, destination)
+    expect(prepared.files).toContain('package.json')
+    expect(prepared.files.some((file) => file.endsWith('.template'))).toBe(
+      false,
+    )
+    expect(await readFile(path.join(destination, 'content/image.bin'))).toEqual(
+      bytes,
+    )
+  })
+
+  it.each(['.gitignore', '.GITIGNORE'])(
+    'rejects conflicting template output %s before creating a project',
+    async (target) => {
+      const unpacked = await fixture()
+      await writeFile(path.join(unpacked, 'template', target), 'keep me\n')
+      const destination = path.join(temporary, 'project')
+      await expect(
+        prepareProject(unpacked, destination, cliVersion),
+      ).rejects.toThrow(/Conflicting template output path/)
+      expect(
+        await readFile(path.join(unpacked, 'template', target), 'utf8'),
+      ).toBe('keep me\n')
+      await expect(lstat(destination)).rejects.toMatchObject({ code: 'ENOENT' })
+    },
+  )
+
+  it.each([
+    '.template',
+    '.git.template',
+    '.npmrc.template',
+    'node_modules.template',
+    'bad..template',
+  ])('rejects an invalid output filename from %s', async (file) => {
+    const unpacked = await fixture()
+    await writeFile(path.join(unpacked, 'template', file), '')
+    await expect(
+      prepareProject(unpacked, path.join(temporary, 'project'), cliVersion),
+    ).rejects.toThrow(
+      /no output name|forbidden project entry|Unsafe template archive path/,
+    )
   })
 
   it.each([undefined, 42])(
@@ -678,6 +732,31 @@ describe('project generation', () => {
     expect(git).not.toHaveBeenCalled()
   })
 
+  it.each(['custom-output/\n', ''])(
+    'preserves a template .gitignore when Git is selected (%j)',
+    async (contents) => {
+      const templateRoot = await fixture()
+      await writeFile(
+        path.join(templateRoot, 'template/.gitignore.template'),
+        contents,
+      )
+      const destination = path.join(temporary, 'project')
+      vi.spyOn(processes, 'runProcess').mockResolvedValue(repository)
+      const result = await createSite(
+        plan(destination, 'starter', { git: true }),
+        cliVersion,
+        repository,
+        undefined,
+        { templateRoot },
+      )
+      expect(result.git).toBe('existing')
+      expect(result.failures).toEqual([])
+      expect(await readFile(path.join(destination, '.gitignore'), 'utf8')).toBe(
+        contents,
+      )
+    },
+  )
+
   it('skips Git initialization inside an existing repository', async () => {
     const archive = await archiveFixture()
     vi.spyOn(console, 'log').mockImplementation(() => {})
@@ -771,18 +850,37 @@ describe('project generation', () => {
     ).rejects.toThrow(/invalid template archive path/)
   })
 
-  it('preserves explicitly included dotfiles through npm packing and site creation', async () => {
-    vi.stubEnv('npm_config_cache', path.join(temporary, 'npm-cache'))
-    const unpacked = await fixture()
-    const archive = await fetchTemplate(unpacked, temporary, repository)
-    const directory = path.join(temporary, 'packed-site')
-    await createSite(plan(directory, archive), cliVersion, repository)
-    for (const file of ['.gitignore', '.yarnrc.yml']) {
-      expect(await readFile(path.join(directory, file), 'utf8')).toBe(
-        await readFile(path.join(unpacked, 'template', file), 'utf8'),
+  it.each([false, true])(
+    'preserves template-specific ignore rules through packing and site creation (Git: %s)',
+    async (gitSelected) => {
+      vi.stubEnv('npm_config_cache', path.join(temporary, 'npm-cache'))
+      const unpacked = await fixture()
+      const rules = 'custom-build/\n.env.*\n!.env.sample\n'
+      await writeFile(
+        path.join(unpacked, 'template/.gitignore.template'),
+        rules,
       )
-    }
-  }, 20_000)
+      const archive = await fetchTemplate(unpacked, temporary, repository)
+      const git = vi
+        .spyOn(processes, 'runProcess')
+        .mockResolvedValue(repository)
+      const directory = path.join(temporary, 'packed-site')
+      await createSite(
+        plan(directory, archive, { git: gitSelected }),
+        cliVersion,
+        repository,
+      )
+      expect(await readFile(path.join(directory, '.gitignore'), 'utf8')).toBe(
+        rules,
+      )
+      expect(await readFile(path.join(directory, '.yarnrc.yml'), 'utf8')).toBe(
+        await readFile(path.join(unpacked, 'template/.yarnrc.yml'), 'utf8'),
+      )
+      expect(await readdir(directory)).not.toContain('.gitignore.template')
+      expect(git).toHaveBeenCalledTimes(gitSelected ? 1 : 0)
+    },
+    20_000,
+  )
 
   it('applies selected settings while preserving template configuration', async () => {
     const archive = await archiveFixture()

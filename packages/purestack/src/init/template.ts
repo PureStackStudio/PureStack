@@ -5,6 +5,7 @@ import {
   mkdir,
   readdir,
   readFile,
+  rename,
   writeFile,
 } from 'node:fs/promises'
 import path from 'node:path'
@@ -17,6 +18,8 @@ import { isCompatibleVersion, parseVersion } from './version'
 export const OFFICIAL_TEMPLATES = {
   starter: '@purestack/template-starter',
 } as const
+
+const forbiddenProjectEntries = new Set(['.git', 'node_modules', '.npmrc'])
 
 export async function assertEmptyDestination(directory: string) {
   const info = await lstat(directory).catch((error: NodeJS.ErrnoException) => {
@@ -180,7 +183,7 @@ async function listProjectFiles(
 ): Promise<string[]> {
   const result: string[] = []
   for (const entry of await readdir(directory, { withFileTypes: true })) {
-    if (['.git', 'node_modules', '.npmrc'].includes(entry.name.toLowerCase()))
+    if (forbiddenProjectEntries.has(entry.name.toLowerCase()))
       throw new Error(
         `Template contains forbidden project entry: ${entry.name}`,
       )
@@ -193,6 +196,35 @@ async function listProjectFiles(
     else throw new Error(`Template contains a non-regular file: ${relative}`)
   }
   return result
+}
+
+/** Materialize transport filenames before validating or customizing the project. */
+async function materializeProjectFiles(directory: string) {
+  const files = await listProjectFiles(directory)
+  const destinations = new Set(files.map((file) => file.toLowerCase()))
+  const renames = new Map<string, string>()
+  for (const file of files) {
+    if (!file.endsWith('.template')) continue
+    const target = file.slice(0, -'.template'.length)
+    if (path.basename(file) === '.template')
+      throw new Error(`Template file has no output name: ${file}`)
+    safeArchivePath(`package/${target.replaceAll(path.sep, '/')}`)
+    if (forbiddenProjectEntries.has(path.basename(target).toLowerCase()))
+      throw new Error(`Template contains forbidden project entry: ${target}`)
+    const existing = await lstat(path.join(directory, target)).catch(
+      (error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') return undefined
+        throw error
+      },
+    )
+    if (existing || destinations.has(target.toLowerCase()))
+      throw new Error(`Conflicting template output path: ${target}`)
+    destinations.add(target.toLowerCase())
+    renames.set(file, target)
+  }
+  for (const [file, target] of renames)
+    await rename(path.join(directory, file), path.join(directory, target))
+  return files.map((file) => renames.get(file) ?? file)
 }
 
 export function projectName(directory: string) {
@@ -268,7 +300,7 @@ export async function prepareProject(
 ) {
   const { pkg } = await inspectTemplate(unpacked, cliVersion)
   const source = path.join(unpacked, 'template')
-  const files = await listProjectFiles(source)
+  const files = await materializeProjectFiles(source)
   for (const file of [
     'package.json',
     'AGENTS.md',

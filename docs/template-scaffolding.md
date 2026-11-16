@@ -56,10 +56,20 @@ dependencies as `latest`. The package manager resolves their current published
 releases during installation and records the exact versions in the project's
 lockfile. The CLI preserves template dependency selectors instead of pinning them
 to its own version. Templates can also declare published versions, ranges, and tags.
-Keep `.gitignore` and `.yarnrc.yml` under their real names and explicitly include
-`template/.gitignore` and `template/.yarnrc.yml` in the package's `files` list.
-`yarn package` and `yarn publish-package` use npm to pack templates, preserving
-these files. The CLI copies source and binary files without renaming them.
+Templates own their ignore rules. Store `.gitignore` as
+`template/.gitignore.template`: npm 12 excludes `.gitignore` even when it is
+explicitly listed in `files`. During staging, the CLI removes one `.template`
+suffix from project filenames before validation and configuration. This convention
+also works for other files, including nested files; contents are copied unchanged.
+Output conflicts, empty output names, and forbidden project entries are rejected.
+Git selection only controls repository initialization; it does not supply ignore
+rules or control whether template files are copied.
+
+Explicitly list `template/.gitignore.template` and `template/.yarnrc.yml` in the
+package's `files` array. `yarn package` and `yarn publish-package` use npm to pack
+templates and verify that explicitly listed files reach the archive unchanged.
+Templates using the `.template` suffix require PureStack 1.1.36 or newer; set
+their `purestack` minimum accordingly.
 
 The project's optional `packageManager` field pins a published Yarn or npm
 version using plain `major.minor.patch`, such as `yarn@4.18.1`.

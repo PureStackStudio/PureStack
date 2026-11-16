@@ -25,6 +25,10 @@ import { readTemplateUi } from '../../init/template-ui'
 import { parseInitArguments } from '../arguments'
 import { Session } from './session'
 
+const cliVersion = JSON.parse(
+  await readFile(new URL('../../../package.json', import.meta.url), 'utf8'),
+).version as string
+
 class BrowserPeer implements DevWebSocketConnection {
   open = true
   readonly events: SessionEvent[] = []
@@ -83,7 +87,7 @@ async function fixture(previewFails = false) {
     root,
     source: 'starter',
     name: '@purestack/template-starter',
-    version: '1.0.0',
+    version: cliVersion,
     description: 'Starter',
     ui: await readTemplateUi(root),
   }
@@ -93,7 +97,11 @@ async function fixture(previewFails = false) {
   let finishes = 0
   const gate = Promise.withResolvers<void>()
   const session = new Session(
-    { cwd, packageRoot: path.resolve('packages/purestack'), version: '1.1.19' },
+    {
+      cwd,
+      packageRoot: path.resolve('packages/purestack'),
+      version: cliVersion,
+    },
     {
       store: { load: async () => template, dispose: async () => {} },
       output: { write: () => {} },
@@ -211,6 +219,13 @@ describe('Forge session', () => {
       expect(config.siteTitle).toBe('My Forge Site')
       expect(config.style.theme.presets).toEqual(['orange'])
       expect(await readdir(directory)).toContain('AGENTS.md')
+      expect(await readFile(path.join(directory, '.gitignore'), 'utf8')).toBe(
+        await readFile(
+          path.join(test.cwd, 'template/template/.gitignore.template'),
+          'utf8',
+        ),
+      )
+      expect(await readdir(directory)).not.toContain('.gitignore.template')
       expect(
         test.session.snapshot.tasks.every((task) => task.state === 'done'),
       ).toBe(true)

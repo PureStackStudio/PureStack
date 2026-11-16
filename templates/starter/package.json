@@ -16,7 +16,7 @@
     "template.json",
     "template.ui.json",
     "template",
-    "template/.gitignore",
+    "template/.gitignore.template",
     "template/.yarnrc.yml",
     "README.md",
     "LICENSE"
