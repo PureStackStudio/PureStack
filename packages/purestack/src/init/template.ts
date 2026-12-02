@@ -9,7 +9,7 @@ import {
   writeFile,
 } from 'node:fs/promises'
 import path from 'node:path'
-import { t, x } from 'tar'
+import { extract, list } from 'tar'
 import { PURESTACK_SKILL_PATH } from './agent-skill'
 import type { PackageManager } from './package-manager'
 import { runNpm } from './process'
@@ -129,10 +129,10 @@ export async function unpackTemplate(archive: string, directory: string) {
   const seen = new Set<string>()
   let totalSize = 0
   let invalid: Error | undefined
-  await t({
+  await list({
     file: archive,
     strict: true,
-    onReadEntry(entry) {
+    onEntry(entry) {
       try {
         safeArchivePath(entry.path)
         if (entry.type !== 'File' && entry.type !== 'Directory') {
@@ -154,12 +154,12 @@ export async function unpackTemplate(archive: string, directory: string) {
   })
   if (invalid) throw invalid
   await mkdir(directory)
-  await x({
+  await extract({
     file: archive,
     cwd: directory,
     strip: 1,
     strict: true,
-    noChmod: true,
+    chmod: false,
   })
 }
 
