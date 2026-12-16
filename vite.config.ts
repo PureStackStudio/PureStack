@@ -4,6 +4,10 @@ export default defineConfig({
   resolve: {
     tsconfigPaths: true,
   },
+  server: {
+    // Test fixtures create package.json files that trigger full Vitest reruns.
+    watch: { ignored: ['**/.tmp/**'] },
+  },
   plugins: [],
   test: {
     include: [
