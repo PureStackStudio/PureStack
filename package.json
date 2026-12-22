@@ -18,7 +18,8 @@
     "@vscode/vsce/minimatch": "^11.0.10",
     "css-what@npm:^7.0.0": "^8.1.0",
     "node-gyp@npm:latest": "patch:node-gyp@npm%3A13.1.0#./patches/node-gyp-tar-8.patch",
-    "node-gyp/tar": "^8.0.5"
+    "node-gyp/tar": "^8.0.5",
+    "svgo/css-select@npm:^6.0.0": "^7.0.0"
   },
   "license": "MIT",
   "repository": {

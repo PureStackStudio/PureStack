@@ -103,7 +103,8 @@ async function main() {
       )
         ? 'yarn'
         : 'npm'
-      if (manager === 'yarn') project.resolutions = overrides
+      if (manager === 'yarn')
+        project.resolutions = { ...project.resolutions, ...overrides }
       else project.overrides = overrides
       await writeFile(packageFile, `${JSON.stringify(project, null, 2)}\n`)
       if (manager === 'yarn') {
