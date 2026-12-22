@@ -49,7 +49,7 @@
     "@purestack/ts-ssg": "workspace:^",
     "@purestack/ts-style": "workspace:^",
     "@purestack/ts-svg-icons": "workspace:^",
-    "regor": "^1.7.6",
+    "regor": "latest",
     "tar": "^8.0.5"
   },
   "devDependencies": {
