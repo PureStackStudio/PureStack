@@ -43,7 +43,10 @@ const formInputFieldExampleTemplate = html`<Flex direction="column">
       label="Seats"
       type="number"
       min="1"
+      max="10"
       step="1"
+      incrementLabel="Add a seat"
+      decrementLabel="Remove a seat"
       :model="seats"
       :disabled="locked"/>
   </Grid>

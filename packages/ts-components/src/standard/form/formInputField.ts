@@ -1,4 +1,5 @@
 import type { SemanticTone } from '@purestack/ts-style/runtime'
+import { clamp } from '@purestack/ts-util'
 import {
   type ComponentHead,
   type ComputedRef,
@@ -44,7 +45,10 @@ export class FormInputField {
   readonly required?: RefOrValue<boolean>
   readonly autocomplete?: RefOrValue<string>
   readonly min?: RefOrValue<number | string>
+  readonly max?: RefOrValue<number | string>
   readonly step?: RefOrValue<number | string>
+  readonly incrementLabel?: RefOrValue<string>
+  readonly decrementLabel?: RefOrValue<string>
   readonly placeholder?: RefOrValue<string>
   readonly disabled?: RefOrValue<boolean>
   readonly icon?: RefOrValue<string>
@@ -72,36 +76,47 @@ export class FormInputField {
   }
 
   private stepBy(direction: 1 | -1) {
-    const current = this.readCurrentNumber()
-    const step = this.readStep()
-    const min = this.readMin()
-    let next = current + direction * step
-    if (min !== undefined && next < min) {
-      next = min
-    }
-    const modelRef = this.model
-    if (modelRef) modelRef(next)
-  }
+    if (unref(this.disabled)) return
+    const min = readNumber(this.min, -Infinity)
+    const max = readNumber(this.max, Infinity)
+    if (min > max) return
 
-  private readCurrentNumber() {
-    const raw = unref(this.model)
-    const numeric =
-      typeof raw === 'number' ? raw : Number.parseFloat(String(raw ?? '0'))
-    return Number.isFinite(numeric) ? numeric : 0
+    const current = readNumber(this.model, 0)
+    const step = readNumber(this.step, 1)
+    const next = addDecimalStep(current, direction * (step > 0 ? step : 1))
+    const value = clamp(next, min, max)
+    if (Number.isFinite(value)) this.model(value)
   }
+}
 
-  private readMin() {
-    const min = unref(this.min)
-    if (min === undefined) return undefined
-    const value = typeof min === 'number' ? min : Number.parseFloat(min)
-    return Number.isFinite(value) ? value : undefined
-  }
+function readNumber(
+  value: RefOrValue<number | string> | undefined,
+  fallback: number,
+) {
+  const raw = unref(value)
+  const number = typeof raw === 'string' && raw.trim() ? Number(raw) : raw
+  return typeof number === 'number' && Number.isFinite(number)
+    ? number
+    : fallback
+}
 
-  private readStep() {
-    const step = unref(this.step)
-    if (step === undefined) return 1
-    const value = typeof step === 'number' ? step : Number.parseFloat(step)
-    return Number.isFinite(value) && value > 0 ? value : 1
+// Add in common decimal units so repeated clicks don't accumulate binary rounding errors.
+function addDecimalStep(current: number, delta: number) {
+  const a = decimalParts(current)
+  const b = decimalParts(delta)
+  const scale = Math.max(a.scale, b.scale)
+  const sum =
+    a.digits * 10n ** BigInt(scale - a.scale) +
+    b.digits * 10n ** BigInt(scale - b.scale)
+  return Number(`${sum}e${-scale}`)
+}
+
+function decimalParts(value: number) {
+  const [base, exponent = '0'] = String(value).split('e')
+  const [whole, fraction = ''] = base.split('.')
+  return {
+    digits: BigInt(whole + fraction),
+    scale: fraction.length - Number(exponent),
   }
 }
 
@@ -118,6 +133,7 @@ const formInputFieldTemplate = html`<label class="form-block__field" :for="id">
       :required="required"
       :autocomplete="autocomplete || 'off'"
       :min="min"
+      :max="max"
       :step="step"
       :placeholder="placeholder"
       :disabled="disabled"
@@ -127,7 +143,7 @@ const formInputFieldTemplate = html`<label class="form-block__field" :for="id">
       <button
         class="form-block__number-btn form-block__number-btn--up tone-fill-button-all"
         type="button"
-        aria-label="Increase value"
+        :aria-label="incrementLabel || 'Increase value'"
         @click="increment"
         :disabled="disabled"
         tabindex="-1"
@@ -137,7 +153,7 @@ const formInputFieldTemplate = html`<label class="form-block__field" :for="id">
       <button
         class="form-block__number-btn form-block__number-btn--down tone-fill-button-all"
         type="button"
-        aria-label="Decrease value"
+        :aria-label="decrementLabel || 'Decrease value'"
         @click="decrement"
         :disabled="disabled"
         tabindex="-1"
@@ -162,7 +178,10 @@ export function defineFormInputField() {
         'required',
         'autocomplete',
         'min',
+        'max',
         'step',
+        'incrementLabel',
+        'decrementLabel',
         'placeholder',
         'disabled',
         'icon',

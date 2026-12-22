@@ -23,7 +23,7 @@ nav:
 
 ## Edit workspace details
 
-Type an email, adjust the seat count and lock the fields. The summary reads the same refs as the inputs.
+Type an email, use the buttons to choose between 1 and 10 seats, and lock the fields. The summary reads the same refs as the inputs.
 
 <Tabs
   group="form-input-field-sample-1"
@@ -214,11 +214,12 @@ Combine a visible label with useful input hints. `required` and `disabled` are b
 
 ## Value and numeric controls
 
-Bind `model` to a string or number ref. Numeric fields add increment and decrement controls; min bounds the result and step controls the amount. Ordinary attributes such as maxlength, pattern, aria-describedby, and inputmode reach the native input.
+Bind `model` to a string or number ref. The number buttons add or subtract `step` and stop at `min` and `max`. Decimal steps work in both directions. For example, increasing `0.2` by `0.1` gives `0.3`.
 
 ```html
 <FormInputField id="seat-count" label="Seats" type="number" name="seats"
-  :model="seats" min="1" step="2" :required="true"/>
+  :model="seats" min="1" max="10" step="1" :required="true"
+  incrementLabel="Add a seat" decrementLabel="Remove a seat"/>
 <FormInputField id="project-code" label="Project code" :model="code"
   maxlength="12" pattern="[A-Za-z0-9-]+" aria-describedby="code-help"/>
 <p id="code-help">Use letters, numbers, or a hyphen.</p>
@@ -226,7 +227,9 @@ Bind `model` to a string or number ref. Numeric fields add increment and decreme
 
 ## Behavior and accessibility
 
-Visible labels are associated with generated or explicit IDs. Extra native attributes and events are inherited by the input. Number step buttons clamp to min; max and other native constraints still need form validation. Bind a ref rather than an evaluated ref value.
+Visible labels are associated with generated or explicit IDs. The input inherits extra native attributes and events. Validate the form before submission because visitors can still type values outside the allowed range.
+
+Use `incrementLabel` and `decrementLabel` to give the buttons accessible names in the page language. Bind translation refs if the language can change while the page is open.
 
 ## API reference
 
@@ -250,7 +253,10 @@ Visible labels are associated with generated or explicit IDs. Extra native attri
   <a href="#form-input-field-prop-required">required</a>
   <a href="#form-input-field-prop-autocomplete">autocomplete</a>
   <a href="#form-input-field-prop-min">min</a>
+  <a href="#form-input-field-prop-max">max</a>
   <a href="#form-input-field-prop-step">step</a>
+  <a href="#form-input-field-prop-increment-label">incrementLabel</a>
+  <a href="#form-input-field-prop-decrement-label">decrementLabel</a>
   <a href="#form-input-field-prop-placeholder">placeholder</a>
   <a href="#form-input-field-prop-disabled">disabled</a>
   <a href="#form-input-field-prop-icon">icon</a>
@@ -366,10 +372,16 @@ Visible labels are associated with generated or explicit IDs. Extra native attri
   valueType="RefOrValue&lt;number | string&gt;"
   defaultValue="not set"
 >
-  <p>
-    Minimum numeric value. The number step buttons clamp to this value; native
-    validation also uses it.
-  </p>
+  <p>Lower limit for the number buttons and native input validation.</p>
+</ApiProperty>
+
+<ApiProperty
+  anchor="form-input-field-prop-max"
+  name="max"
+  valueType="RefOrValue&lt;number | string&gt;"
+  defaultValue="not set"
+>
+  <p>Upper limit for the number buttons and native input validation.</p>
 </ApiProperty>
 
 <ApiProperty
@@ -382,6 +394,24 @@ Visible labels are associated with generated or explicit IDs. Extra native attri
     Positive numeric increment. Invalid or non-positive values fall back to 1
     for the step buttons.
   </p>
+</ApiProperty>
+
+<ApiProperty
+  anchor="form-input-field-prop-increment-label"
+  name="incrementLabel"
+  valueType="RefOrValue&lt;string&gt;"
+  defaultValue="Increase value"
+>
+  <p>Accessible name for the button that increases the number.</p>
+</ApiProperty>
+
+<ApiProperty
+  anchor="form-input-field-prop-decrement-label"
+  name="decrementLabel"
+  valueType="RefOrValue&lt;string&gt;"
+  defaultValue="Decrease value"
+>
+  <p>Accessible name for the button that decreases the number.</p>
 </ApiProperty>
 
 <ApiProperty
