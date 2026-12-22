@@ -1,5 +1,6 @@
 import type {
   SemanticTone,
+  ThemeMode,
   ThemeOptions,
   ThemeOptionsInput,
 } from '@purestack/ts-style'
@@ -89,6 +90,8 @@ export interface SiteStyleConfig {
   fileName: string
   href: string
   themes: string[]
+  /** Initial theme when the visitor has no valid saved choice. */
+  defaultTheme: 'system' | ThemeMode
   pretty: boolean
   theme: ThemeOptions
 }

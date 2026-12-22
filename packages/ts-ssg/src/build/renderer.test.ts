@@ -4,6 +4,38 @@ import { resolveSiteConfig } from '../config/config'
 import { normalizeFrontmatter } from '../frontmatter/frontmatter'
 import { renderDefaultShell as renderPage } from '../test/defaultPlugins'
 
+describe('theme startup', () => {
+  it.each(['light', 'dark'] as const)(
+    'uses the %s default for critical colors and theme selection',
+    async (defaultTheme) => {
+      const site = resolveSiteConfig({
+        rootDir: process.cwd(),
+        style: { themes: ['dark', 'light'], defaultTheme },
+      })
+      const html = await renderPage({
+        bodyHtml: '<p>Hello</p>',
+        pageInfo: {
+          relPath: 'index.md',
+          urlPath: '/',
+          frontmatter: normalizeFrontmatter({}),
+        },
+        site,
+      })
+      const canvas =
+        site.style.theme.palette[defaultTheme].semanticTone.neutral.canvas
+      expect(html).toContain(
+        `:root{color-scheme:${defaultTheme};}html,body{background:${canvas};`,
+      )
+      expect(html).not.toContain('@media (prefers-color-scheme: dark)')
+      expect(html).toContain('themeSwitchThemes=["light","dark"]')
+      expect(html).toContain(`themeSwitchDefault="${defaultTheme}"`)
+      expect(html.indexOf('themeSwitchDefault')).toBeLessThan(
+        html.indexOf('<body'),
+      )
+    },
+  )
+})
+
 describe('renderPage consent integration', () => {
   it('passes configured sidebar offsets to the documentation layout', async () => {
     const site = resolveSiteConfig({

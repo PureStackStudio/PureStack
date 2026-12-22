@@ -1,6 +1,8 @@
+import type { SiteStyleConfig } from '@purestack/ts-common'
 import type { TsSsgThemeApi } from './runtimeGlobals'
 
 declare const themeSwitchThemes: string[] | undefined
+declare const themeSwitchDefault: SiteStyleConfig['defaultTheme']
 
 const themes = Array.isArray(themeSwitchThemes)
   ? themeSwitchThemes.filter((x): x is string => typeof x === 'string')
@@ -37,8 +39,11 @@ if (themes.length > 0) {
   function resolvePreferred() {
     const stored = getStored()
     if (isValid(stored)) return stored
-    if (prefersDark() && isValid('dark')) return 'dark'
-    return themes[0]
+    if (themeSwitchDefault !== 'system' && isValid(themeSwitchDefault)) {
+      return themeSwitchDefault
+    }
+    const preferred = prefersDark() ? 'dark' : 'light'
+    return isValid(preferred) ? preferred : themes[0]
   }
   function markReady() {
     if (themeReady) return

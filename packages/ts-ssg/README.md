@@ -130,6 +130,7 @@ Config comes from:
 - `style.fileName`: default `"site.css"`.
 - `style.href`: default `"/assets/site.css"`.
 - `style.themes`: must include `"light"` and `"dark"`.
+- `style.defaultTheme` accepts `"system"` (the default), `"light"`, or `"dark"`. A valid saved preference takes precedence.
 - `style.pretty`: default `false`. Set `true` to format generated CSS with Prettier.
 - `navigation`: auto/custom/hybrid/none behavior.
 - `style.theme`: palette/radii/spacing/typography/shadows.
@@ -669,6 +670,8 @@ Add skins with a plugin's `skins` field. `themeSkins` in `@purestack/ts-style` h
 - `assets/site.css` for `light`
 - `assets/site.dark.css` for `dark`
 - `assets/site.<theme>.css` for additional themes
+
+To start new visitors in dark mode, set `"style": { "defaultTheme": "dark" }` in `siteConfig.json`. The built-in switcher uses this setting independently of stylesheet order and saves a preference only when the visitor switches themes.
 
 ## Markdown/Regor MDX Compilation
 

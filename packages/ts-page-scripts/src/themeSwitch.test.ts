@@ -1,18 +1,36 @@
+import type { SiteStyleConfig } from '@purestack/ts-common'
 import { runInDom } from '@purestack/ts-minidom'
 import { describe, expect, it, vi } from 'vitest'
 import type { TsSsgThemeApi } from './runtimeGlobals'
 
+interface ThemeFixture {
+  readyState?: DocumentReadyState
+  defaultTheme?: SiteStyleConfig['defaultTheme']
+  stored?: string | null
+  prefersDark?: boolean
+  storageBlocked?: boolean
+}
+
 async function withThemeRuntime(
   run: (document: Document, api: TsSsgThemeApi) => void,
-  readyState: DocumentReadyState = 'complete',
+  {
+    readyState = 'complete',
+    defaultTheme = 'system',
+    stored = 'dark',
+    prefersDark = false,
+    storageBlocked = false,
+  }: ThemeFixture = {},
 ) {
   vi.resetModules()
   await runInDom(
     '<html><body><button data-theme-toggle></button><div id="app"></div></body></html>',
     async (document) => {
       Object.assign(document, { readyState })
-      localStorage.setItem('ts-ssg-theme', 'dark')
+      if (stored !== null) localStorage.setItem('ts-ssg-theme', stored)
+      if (storageBlocked) vi.stubGlobal('localStorage', undefined)
       vi.stubGlobal('themeSwitchThemes', ['light', 'dark'])
+      vi.stubGlobal('themeSwitchDefault', defaultTheme)
+      vi.stubGlobal('matchMedia', () => ({ matches: prefersDark }))
       vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => {
         run(0)
         return 1
@@ -34,6 +52,47 @@ function requireElement(selector: string): Element {
   if (!element) throw new Error(`Missing theme fixture: ${selector}`)
   return element
 }
+
+describe('initial theme', () => {
+  it.each([
+    ['system', false, null, 'light'],
+    ['system', true, null, 'dark'],
+    ['dark', false, null, 'dark'],
+    ['light', true, null, 'light'],
+    ['dark', true, 'light', 'light'],
+    ['light', false, 'dark', 'dark'],
+    ['dark', false, 'removed', 'dark'],
+    ['system', true, 'removed', 'dark'],
+  ] as const)(
+    'resolves default %s, prefersDark=%s and stored %s to %s without saving',
+    async (defaultTheme, prefersDark, stored, expected) => {
+      await withThemeRuntime(
+        (document, api) => {
+          expect(api.get()).toBe(expected)
+          expect(document.documentElement.getAttribute('data-theme')).toBe(
+            expected,
+          )
+          expect(
+            requireElement('[data-theme-toggle]').getAttribute('aria-pressed'),
+          ).toBe(String(expected === 'dark'))
+          expect(localStorage.getItem('ts-ssg-theme')).toBe(stored)
+        },
+        { defaultTheme, prefersDark, stored },
+      )
+    },
+  )
+
+  it('uses the site default and still switches when storage is blocked', async () => {
+    await withThemeRuntime(
+      (_document, api) => {
+        expect(api.get()).toBe('dark')
+        requireElement('[data-theme-toggle]').dispatchEvent(new Event('click'))
+        expect(api.get()).toBe('light')
+      },
+      { defaultTheme: 'dark', stored: null, storageBlocked: true },
+    )
+  })
+})
 
 describe('theme toggle refresh', () => {
   it('binds new toggles without changing the theme or duplicating handlers', async () => {
@@ -103,13 +162,16 @@ describe('theme toggle refresh', () => {
   })
 
   it('allows refresh before DOMContentLoaded without binding twice at startup', async () => {
-    await withThemeRuntime((document, api) => {
-      api.refresh()
-      document.dispatchEvent(new Event('DOMContentLoaded'))
-      const toggle = requireElement('[data-theme-toggle]')
-      expect(toggle.getAttribute('aria-pressed')).toBe('true')
-      toggle.dispatchEvent(new Event('click'))
-      expect(api.get()).toBe('light')
-    }, 'loading')
+    await withThemeRuntime(
+      (document, api) => {
+        api.refresh()
+        document.dispatchEvent(new Event('DOMContentLoaded'))
+        const toggle = requireElement('[data-theme-toggle]')
+        expect(toggle.getAttribute('aria-pressed')).toBe('true')
+        toggle.dispatchEvent(new Event('click'))
+        expect(api.get()).toBe('light')
+      },
+      { readyState: 'loading' },
+    )
   })
 })

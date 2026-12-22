@@ -136,7 +136,39 @@ describe('resolveSiteConfig sitemap', () => {
     expect(config.style.fileName).toBe('site.css')
     expect(config.style.href).toBe('/assets/site.css')
     expect(config.style.themes).toEqual(['light', 'dark'])
+    expect(config.style.defaultTheme).toBe('system')
     expect(config.style.pretty).toBe(false)
+  })
+
+  it('resolves the default theme independently of stylesheet order', () => {
+    const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-ssg-theme-'))
+    try {
+      const input = { rootDir, contentDir: rootDir }
+      const file = path.join(rootDir, 'siteConfig.json')
+      fs.writeFileSync(
+        file,
+        JSON.stringify({
+          style: { themes: ['dark', 'light'], defaultTheme: 'dark' },
+        }),
+      )
+      expect(resolveSiteConfig(input).style).toMatchObject({
+        themes: ['light', 'dark'],
+        defaultTheme: 'dark',
+      })
+      for (const defaultTheme of ['light', 'system'] as const) {
+        expect(
+          resolveSiteConfig({ ...input, style: { defaultTheme } }).style
+            .defaultTheme,
+        ).toBe(defaultTheme)
+      }
+      fs.writeFileSync(
+        file,
+        JSON.stringify({ style: { defaultTheme: 'auto' } }),
+      )
+      expect(() => resolveSiteConfig(input)).toThrow('style.defaultTheme')
+    } finally {
+      fs.rmSync(rootDir, { recursive: true, force: true })
+    }
   })
 
   it('normalizes basePath from site config and input', () => {

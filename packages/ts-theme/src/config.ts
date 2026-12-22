@@ -33,6 +33,11 @@ export function resolveStyleConfig(
     resolveString(styleInput?.href, styleFile?.href, `/assets/${fileName}`),
   )
   const themeNames = resolveThemes(styleInput?.themes, styleFile?.themes)
+  const defaultTheme =
+    styleInput?.defaultTheme ?? styleFile?.defaultTheme ?? 'system'
+  if (defaultTheme !== 'system' && !themes.modes.includes(defaultTheme)) {
+    throw new Error('style.defaultTheme must be "system", "light", or "dark".')
+  }
   const pretty = pickBoolean(styleInput?.pretty, styleFile?.pretty, false)
   const theme = themes.resolve(styleInput?.theme, styleFile?.theme)
   return {
@@ -40,6 +45,7 @@ export function resolveStyleConfig(
     fileName,
     href,
     themes: themeNames,
+    defaultTheme,
     pretty,
     theme,
   }

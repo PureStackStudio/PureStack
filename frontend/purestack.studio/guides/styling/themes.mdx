@@ -34,6 +34,21 @@ Add this to `siteConfig.json`:
 
 The generator writes `assets/site.css` for light and `assets/site.dark.css` for dark. Its theme toggle uses the configured theme list and remembers a visitor's choice. Try the [ThemeToggle example](/components/site/theme-toggle/) on this site.
 
+## Choose the initial theme
+
+By default, PureStack follows the visitor's device color preference on page load. To start new visitors in dark mode, set `style.defaultTheme` in `siteConfig.json`. You can leave `style.themes` in either order.
+
+```json
+{
+  "style": {
+    "themes": ["light", "dark"],
+    "defaultTheme": "dark"
+  }
+}
+```
+
+The built-in switcher uses a valid saved choice first. If there is no saved choice or storage is unavailable, it uses `"dark"`, `"light"`, or `"system"` (the default) as configured. Loading a page leaves storage untouched. Only using the toggle or calling `window.tsSsgTheme?.set(...)` saves a preference.
+
 ## Create a skin
 
 Pass a color object to the standard skin to generate matching light and dark

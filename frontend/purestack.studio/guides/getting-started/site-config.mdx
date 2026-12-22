@@ -107,6 +107,8 @@ Relative paths in `siteConfig.json`, such as `imageSrc`, `style.href`, or `priva
 
 PureStack generates a stylesheet for each configured theme. `light` and `dark` are required, and are the defaults. With the default filename, the generated files are `assets/site.css` and `assets/site.dark.css`.
 
+The built-in switcher uses the visitor's saved choice first. `style.defaultTheme` sets the initial theme for everyone else. Use `"system"` (the default) to follow the device color preference, or set `"light"` or `"dark"` to choose a fixed starting theme. The order of `style.themes` does not affect this choice.
+
 Set `"style": { "enabled": false }` when your site supplies its own CSS. This skips generated theme stylesheets, automatic stylesheet links, injected theme CSS and metadata, and theme startup, including the CSS visibility gate. Custom stylesheet links and CSS imports still work. Components and templates remain available and use the CSS you supply. `style.enabled` defaults to `true`.
 
 ```json
@@ -115,6 +117,7 @@ Set `"style": { "enabled": false }` when your site supplies its own CSS. This sk
     "fileName": "site.css",
     "href": "/assets/site.css",
     "themes": ["light", "dark"],
+    "defaultTheme": "system",
     "pretty": false,
     "theme": {
       "skin": "standard",

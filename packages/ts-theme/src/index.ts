@@ -4,6 +4,7 @@ import type {
   PageTemplateInput,
   SiteConfig,
   SiteConfigResolution,
+  SiteStyleConfig,
   SiteStyles,
 } from '@purestack/ts-common'
 import { h } from '@purestack/ts-html'
@@ -14,6 +15,7 @@ import {
   resolveThemeStyleLinks,
   runWithStyleContext,
   styleBuilder,
+  type ThemeMode,
   type ThemeOptions,
   themes,
 } from '@purestack/ts-style'
@@ -122,8 +124,20 @@ function createSiteStyles(config: SiteConfig): SiteStyles | undefined {
 function renderThemeHead({ head, site, styleLinks = [] }: PageTemplateInput) {
   if (site.style?.enabled === false) return head
   const options = themes.getOptions()
-  head.push(h('meta').attr({ name: 'color-scheme', content: 'dark light' }))
-  for (const mode of ['light', 'dark'] as const) {
+  const names = styleLinks.flatMap((link) =>
+    link.dataTheme ? [link.dataTheme] : [],
+  )
+  const defaultTheme =
+    site.scripts.themeSwitch !== false && names.length > 0
+      ? (site.style?.defaultTheme ?? 'system')
+      : undefined
+  head.push(
+    h('meta').attr({
+      name: 'color-scheme',
+      content: defaultTheme === 'light' ? 'light dark' : 'dark light',
+    }),
+  )
+  for (const mode of themes.modes) {
     head.push(
       h('meta').attr({
         name: 'theme-color',
@@ -132,14 +146,7 @@ function renderThemeHead({ head, site, styleLinks = [] }: PageTemplateInput) {
       }),
     )
   }
-  const names = styleLinks.flatMap((link) =>
-    link.dataTheme ? [link.dataTheme] : [],
-  )
-  const includeThemeSwitch =
-    site.scripts.themeSwitch !== false && names.length > 0
-  head.push(
-    h('style').raw(buildCriticalThemeStyle(options, includeThemeSwitch)),
-  )
+  head.push(h('style').raw(buildCriticalThemeStyle(options, defaultTheme)))
   for (const link of styleLinks) {
     head.push(
       h('link').attr({
@@ -150,21 +157,41 @@ function renderThemeHead({ head, site, styleLinks = [] }: PageTemplateInput) {
       }),
     )
   }
-  if (includeThemeSwitch)
-    head.push(h('script').raw(buildThemeSwitchScript(names)))
+  if (defaultTheme)
+    head.push(h('script').raw(buildThemeSwitchScript(names, defaultTheme)))
   return head
 }
 
-function buildCriticalThemeStyle(options: ThemeOptions, hasThemeGate: boolean) {
-  const { light, dark } = options.palette
+function buildCriticalThemeStyle(
+  options: ThemeOptions,
+  defaultTheme: SiteStyleConfig['defaultTheme'] | undefined,
+) {
+  function colors(mode: ThemeMode) {
+    const neutral = options.palette[mode].semanticTone.neutral
+    return `background:${neutral.canvas};color:${neutral.text.default};`
+  }
+  const initial = defaultTheme ?? 'system'
   const css = [
-    ':root{color-scheme:light dark;}',
-    `html,body{background:${light.semanticTone.neutral.canvas};color:${light.semanticTone.neutral.text.default};}`,
-    '@media (prefers-color-scheme: dark){',
-    `html,body{background:${dark.semanticTone.neutral.canvas};color:${dark.semanticTone.neutral.text.default};}`,
-    '}',
+    `:root{color-scheme:${initial === 'system' ? 'light dark' : initial};}`,
+    `html,body{${colors(initial === 'dark' ? 'dark' : 'light')}}`,
   ]
-  if (hasThemeGate)
+  if (initial === 'system') {
+    css.push(
+      `@media (prefers-color-scheme: dark){html,body{${colors('dark')}}}`,
+    )
+  }
+  if (defaultTheme) {
+    // Let a saved choice or a later toggle override the initial colors without
+    // increasing the specificity of the html and body rules.
+    for (const mode of themes.modes) {
+      if (mode === defaultTheme) continue
+      const active = `:where([data-theme="${mode}"])`
+      css.push(
+        `:root${active}{color-scheme:${mode};}`,
+        `html${active},${active} body{${colors(mode)}}`,
+      )
+    }
     css.push('html:not([data-theme-ready]) body{visibility:hidden;}')
+  }
   return css.join('')
 }
